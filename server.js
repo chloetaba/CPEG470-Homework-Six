@@ -48,9 +48,20 @@ app.get("/api/me", requireUser, (req, res) => {
   res.json({ user: publicUser(user), course: db.section.course, grades });
 });
 
+// ERROR IS RIGHT HERE
+// Original Code: cosnt student = db.users.find((row) => row.id === requestedId && row.role === "student");
+
+// Patched with ensureing that the user is either a TA or the student themselves
+// before allowing access to the student's marks.
 app.get("/api/students/:id", requireUser, (req, res) => {
+  const requestedId = Number(req.params.id);
+  const isOwnStudent = req.claims.role === "student" && requestedId === Number(req.claims.sub);
+  if (req.claims.role !== "ta" && !isOwnStudent) {
+    return res.status(403).json({ error: "You can only view your own marks." });
+  }
+
   const db = load();
-  const student = db.users.find((row) => row.id === Number(req.params.id) && row.role === "student");
+  const student = db.users.find((row) => row.id === requestedId && row.role === "student");
   if (!student) return res.status(404).json({ error: "No student with that id." });
   const grades = db.grades.filter((row) => row.student_id === student.id);
   res.json({ user: publicUser(student), grades });
